@@ -6,15 +6,15 @@ from PIL import Image
 os.makedirs("reconstructed_images", exist_ok=True)
 os.makedirs("diagnostic_results", exist_ok=True)
 
-BLOCK = 32   # size of one coloured square in pixels
-U = 64       # upsampling factor (48 samples -> 3072 pixels)
+BLOCK = 32  #size of one coloured square in pixels
+U = 64    # upsampling factor (48 samples= 3072 pixels)
 
 image = np.array(Image.open("image.png").convert("RGB")).astype(float)
 
-# 1) one value per square: take the centre pixel of every 32x32 cell
-grid = image[BLOCK//2::BLOCK, BLOCK//2::BLOCK, :]          # 96 x 96 x 3
+# 1) one value per square:take the centre pixel of every 32x32 cell
+grid = image[BLOCK//2::BLOCK, BLOCK//2::BLOCK, :]  #96 x 96 x 3
 
-# 2) separate the four interleaved pictures (even/odd row and column)
+#2)separate the four interleaved pictures (even/odd row and column)
 pictures = {
     "text":  grid[0::2, 0::2],
     "bottle": grid[0::2, 1::2],
@@ -22,21 +22,21 @@ pictures = {
     "chair": grid[1::2, 1::2],
 }
 
-# 3) sinc matrix: S[m, n] = sinc(m/U - n)
+# 3)sinc matrix: S[m, n] = sinc(m/U - n)
 def sinc_matrix(N, U):
     m = np.arange(N * U)
     n = np.arange(N)
-    return np.sinc(m[:, None] / U - n[None, :])      # np.sinc(x) = sin(pi x)/(pi x)
+    return np.sinc(m[:, None] / U - n[None, :])  # np.sinc(x) = sin(pi x)/(pi x)
 
-# 4) separable 2D interpolation: rows first, then columns
+# 4)separable 2D interpolation: rows first, then columns
 def reconstruct(samples):
     H, W, C = samples.shape
     Sx = sinc_matrix(W, U)
     Sy = sinc_matrix(H, U)
     out = np.zeros((H * U, W * U, C))
     for c in range(C):
-        rows_done = samples[:, :, c] @ Sx.T          # H x (W*U)
-        out[:, :, c] = Sy @ rows_done                # (H*U) x (W*U)
+        rows_done = samples[:, :, c] @ Sx.T   # H x (W*U)
+        out[:, :, c] = Sy @ rows_done      # (H*U) x (W*U)
     return np.clip(out, 0, 255).astype(np.uint8)
 
 fig, axes = plt.subplots(2, 4, figsize=(16, 8))
@@ -53,12 +53,12 @@ plt.tight_layout()
 plt.savefig("diagnostic_results/all_reconstructions.png", dpi=150)
 plt.close()
 
-# 5) demonstration for the report: one row, one colour channel
+# 5)demonstration for the report: one row, one colour channel
 row = pictures["bulb"][20, :, 0]
 N = len(row)
 t = np.arange(N * U) / U
-terms = row[None, :] * sinc_matrix(N, U)             # each column = one shifted sinc
-y = terms.sum(axis=1)                                # their sum = reconstructed row
+terms = row[None, :] * sinc_matrix(N, U)     # each column = one shifted sinc
+y = terms.sum(axis=1)   #their sum = reconstructed row
 
 fig, ax = plt.subplots(3, 1, figsize=(11, 9), sharex=True)
 ax[0].stem(np.arange(N), row)
@@ -74,10 +74,10 @@ plt.tight_layout()
 plt.savefig("diagnostic_results/one_row_convolution.png", dpi=150)
 plt.close()
 
-# figure: original mosaic
+# figure:original mosaic
 plt.imsave("diagnostic_results/original_mosaic.png", image.astype(np.uint8))
 
-# figure: which square belongs to which picture (zoom of the 2x2 pattern)
+# figure:which square belongs to which picture (zoom of the 2x2 pattern)
 plt.figure(figsize=(7, 7))
 plt.imshow(image[1280:1664, 1280:1664].astype(np.uint8))
 for r in range(12):
@@ -88,7 +88,7 @@ plt.title("Zoom: T=text, B=bottle, L=light bulb, C=chair")
 plt.savefig("diagnostic_results/separation_pattern.png", dpi=150)
 plt.close()
 
-# figure: the two stages of interpolation for one picture
+# figure:the two stages of interpolation for one picture
 bulb = pictures["bulb"]
 S = sinc_matrix(48, U)
 rows_only = np.stack([bulb[:, :, c] @ S.T for c in range(3)], axis=2)
